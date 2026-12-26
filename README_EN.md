@@ -1,55 +1,41 @@
-# SFT → RL for a robot-use agent, on one RTX 4090
+# One RTX 4090: running the official 27B, then training my own 9B
 
 [中文](README.md) · [Videos and replays](https://xxtentiontt.github.io/fast-rua-sft-rl/) (page in Chinese)
 
-[Fast-RUA](https://github.com/roboterax/Fast-RUA) controls a robot arm with a language model that looks at pictures and writes Python. This project runs its "SFT first, then RL" recipe end to end for **Qwen3.5-9B** on a single 48 GB RTX 4090, to answer one question:
+[Fast-RUA](https://github.com/roboterax/Fast-RUA) controls a robot arm with a language model that looks at pictures and writes Python. This project does two things on a single 48 GB RTX 4090:
 
-**What does RL add after SFT?**
+1. **Get the official 27B running.** FP8 quantization cut the weights from 55.7 GB to 30.1 GB, and speculative decoding cut each turn from 4.9 s to 1.9 s. I then tested its base, SFT and RL stages.
+2. **Use it as the teacher for my own 9B.** I collected 560 episodes, trained Qwen3.5-9B on 425 trajectories (SFT), ran ten rounds of single-GPU RL, and compared before and after on one shared exam.
 
-- **SFT taught it the tasks.** On the same 40 LIBERO tasks, successes rose from 3 to 22–25 (two separate exams).
-- **RL at this scale did not raise the success rate.** On the 8 tasks it practised: 53/128 before, 51/128 after. On the other 32 it fell from 39/64 to 32/64, which hints at forgetting but is not conclusive.
-- **RL changed what it does after a mistake.** After a missed grasp, it re-located the object on the next turn 55% of the time, up from 15%. All 8 tasks moved the same way.
+In total: **2,016 simulated episodes**. Main result (successes on the same 40 LIBERO tasks, one attempt each):
+
+| Model | Base | SFT | SFT + RL |
+|---|---|---|---|
+| 27B (official weights) | 0 | 28 | **36** |
+| 9B (trained here) | 3 | 22 | 23 |
+
+- **SFT taught the tasks.** Both models went from almost nothing to more than half.
+- **RL helped the official 27B but did not raise my 9B's success rate.** On the 8 tasks the 9B practised: 53/128 before, 51/128 after. On the other 32 it fell from 39/64 to 32/64, which hints at forgetting but is not conclusive. The 27B had about 50 times as much RL practice.
+- **RL changed what the 9B does after a mistake.** After a missed grasp, it re-located the object on the next turn 55% of the time, up from 15%. All 8 tasks moved the same way.
 
 ![Success at each stage](docs/figures/stages_en.png)
 
 *Same 40 tasks, one attempt each; bars show 95% intervals. The 9B SFT model scored 25/40 in a separate exam. The 27B models are the official weights, run on the same machine.*
 
-## All 40 tasks at once
+## Contents
 
-Each cell is one task: green border = solved, red = not solved. On the [project page](https://xxtentiontt.github.io/fast-rua-sft-rl/) you can click any task to watch the three stages side by side.
-
-**Base 9B: 3/40**
-
-![Base 9B on 40 tasks](assets/wall_base.gif)
-
-**SFT: 22/40**
-
-![SFT on 40 tasks](assets/wall_sft.gif)
-
-**SFT + RL: 23/40**
-
-![SFT + RL on 40 tasks](assets/wall_rl.gif)
-
-## Everything that was run
-
-**2,016 simulated episodes** and three training runs:
-
-| Experiment | Model | Episodes | Successes | Question |
-|---|---|---|---|---|
-| Official model | 27B-RL | 80 | 72 | Does one 4090 reach the published level? |
-| Official ladder | 27B-SFT | 80 | 61 | What does each official stage add? |
-| Official ladder | 27B base | 56 | 2 | Same (the server stopped after 16 tasks of the second exam) |
-| Changed tasks (LIBERO-PRO) | 27B-RL | 32 | 28 | Does it cope with new layouts or instructions? |
-| Teacher data | 27B-RL | 560 | 498 | Training data for the 9B |
-| Baseline | 9B base | 40 | 3 | What can it do untrained? |
-| Small SFT | 9B + 50 trajectories | 40 | 3 | Is a little data enough? |
-| Full SFT | 9B + 425 trajectories | 40 | 25 | How far does SFT get? |
-| Picking RL tasks | 9B-SFT | 64 | 27 | Which tasks sometimes work and sometimes fail? |
-| RL training | 9B, updated each round | 640 | 288 | Let it practise |
-| Shared exam | 9B-SFT | 192 | 92 | Level before RL |
-| Shared exam | 9B-SFT + RL | 192 | 83 | Level after RL |
-
-Rows differ in tasks and attempts, so their success counts are not directly comparable. Turn-by-turn replays of the 27B models, and a comparison with four other robot-use agents, are in [robot-use-agents-lab](https://github.com/xxtentionTT/robot-use-agents-lab).
+- [Starting point: the official 27B on one 4090](#starting-point-the-official-27b-on-one-4090)
+- [The 9B's three stages: all 40 tasks at once](#the-9bs-three-stages-all-40-tasks-at-once)
+- [Seven tasks up close](#seven-tasks-up-close)
+- [Which tasks each model solves](#which-tasks-each-model-solves)
+- [SFT: with too little data, a lower loss did not help](#sft-with-too-little-data-a-lower-loss-did-not-help)
+- [Ten rounds of RL practice](#ten-rounds-of-rl-practice)
+- [What RL changed](#what-rl-changed)
+- [Why success did not rise](#why-success-did-not-rise)
+- [Everything that was run](#everything-that-was-run)
+- [How it was done](#how-it-was-done)
+- [Limits](#limits)
+- [Credits](#credits)
 
 ## Starting point: the official 27B on one 4090
 
@@ -73,6 +59,22 @@ The original precision does not fit on this card, so FP8 was not compared with i
 - **On eight LIBERO-PRO variants**, with changed layouts or instructions, 27B-RL solved 28/32.
 
 The official RL run trained on all 50 initial layouts, so these 40-task scores do not measure generalisation.
+
+## The 9B's three stages: all 40 tasks at once
+
+Each cell is one task: green border = solved, red = not solved. On the [project page](https://xxtentiontt.github.io/fast-rua-sft-rl/) you can click any task to watch the three stages side by side.
+
+**Base 9B: 3/40**
+
+![Base 9B on 40 tasks](assets/wall_base.gif)
+
+**SFT: 22/40**
+
+![SFT on 40 tasks](assets/wall_sft.gif)
+
+**SFT + RL: 23/40**
+
+![SFT + RL on 40 tasks](assets/wall_rl.gif)
 
 ## Seven tasks up close
 
@@ -151,6 +153,27 @@ These are guesses from the data, not tested:
 3. **Coarse credit.** An episode has a dozen or more decisions but one outcome, so good steps in failed episodes are penalised too.
 
 For reference, the official 27B, trained with far more RL, went from 61/80 (SFT) to 72/80 on the same machine.
+
+## Everything that was run
+
+**2,016 simulated episodes** and three training runs:
+
+| Experiment | Model | Episodes | Successes | Question |
+|---|---|---|---|---|
+| Official model | 27B-RL | 80 | 72 | Does one 4090 reach the published level? |
+| Official ladder | 27B-SFT | 80 | 61 | What does each official stage add? |
+| Official ladder | 27B base | 56 | 2 | Same (the server stopped after 16 tasks of the second exam) |
+| Changed tasks (LIBERO-PRO) | 27B-RL | 32 | 28 | Does it cope with new layouts or instructions? |
+| Teacher data | 27B-RL | 560 | 498 | Training data for the 9B |
+| Baseline | 9B base | 40 | 3 | What can it do untrained? |
+| Small SFT | 9B + 50 trajectories | 40 | 3 | Is a little data enough? |
+| Full SFT | 9B + 425 trajectories | 40 | 25 | How far does SFT get? |
+| Picking RL tasks | 9B-SFT | 64 | 27 | Which tasks sometimes work and sometimes fail? |
+| RL training | 9B, updated each round | 640 | 288 | Let it practise |
+| Shared exam | 9B-SFT | 192 | 92 | Level before RL |
+| Shared exam | 9B-SFT + RL | 192 | 83 | Level after RL |
+
+Rows differ in tasks and attempts, so their success counts are not directly comparable. Turn-by-turn replays of the 27B models, and a comparison with four other robot-use agents, are in [robot-use-agents-lab](https://github.com/xxtentionTT/robot-use-agents-lab).
 
 ## How it was done
 
