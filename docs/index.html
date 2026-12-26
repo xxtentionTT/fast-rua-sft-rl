@@ -81,10 +81,31 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid var(--line);color:v
 <video id="v" controls muted playsinline preload="metadata"></video>
 <div class="note"><p id="why"></p><p class="links" id="rep"></p></div>
 
-<h2>一共跑了 1,984 个回合</h2>
+<h2>一共跑了 2,016 个回合</h2>
 <p>从测官方模型，到采集数据、训练、考试。不同行的题目和次数不同，成功数不能直接互相比较。</p>
-<div class="scroll"><table><thead><tr><th>实验</th><th>模型</th><th class=n>回合</th><th class=n>成功</th><th>为了回答什么</th></tr></thead><tbody><tr><td>官方模型测评</td><td>27B-RL</td><td class=n>80</td><td class=n>72</td><td>单张 4090 上能不能跑出官方水平</td></tr><tr><td>官方训练阶梯</td><td>27B-SFT</td><td class=n>80</td><td class=n>61</td><td>官方每一步训练带来多少</td></tr><tr><td>官方训练阶梯</td><td>27B 原版</td><td class=n>56</td><td class=n>2</td><td>同上（开局 21 只跑了 16 题，服务就停了）</td></tr><tr><td>老师采集数据</td><td>27B-RL</td><td class=n>560</td><td class=n>498</td><td>给 9B 准备训练数据</td></tr><tr><td>基线</td><td>9B 原版</td><td class=n>40</td><td class=n>3</td><td>不训练能做多少</td></tr><tr><td>小数据 SFT</td><td>9B + 50 条轨迹</td><td class=n>40</td><td class=n>3</td><td>少量数据够不够</td></tr><tr><td>全量 SFT</td><td>9B + 425 条轨迹</td><td class=n>40</td><td class=n>25</td><td>SFT 能教到什么程度</td></tr><tr><td>RL 选题</td><td>9B-SFT</td><td class=n>64</td><td class=n>27</td><td>哪些题有时成、有时败，适合做 RL</td></tr><tr><td>RL 训练</td><td>9B，逐轮更新</td><td class=n>640</td><td class=n>288</td><td>让它自己练</td></tr><tr><td>同卷考试</td><td>9B-SFT</td><td class=n>192</td><td class=n>92</td><td>RL 之前的水平</td></tr><tr><td>同卷考试</td><td>9B-SFT + RL</td><td class=n>192</td><td class=n>83</td><td>RL 之后的水平</td></tr></tbody></table></div>
-<p class="links">27B 的录像，以及和其他机器人 agent 系统的对比，在 <a href="https://xxtentiontt.github.io/robot-use-agents-lab/">robot-use-agents-lab</a></p>
+<div class="scroll"><table><thead><tr><th>实验</th><th>模型</th><th class=n>回合</th><th class=n>成功</th><th>为了回答什么</th></tr></thead><tbody><tr><td>官方模型测评</td><td>27B-RL</td><td class=n>80</td><td class=n>72</td><td>单张 4090 上能不能跑出官方水平</td></tr><tr><td>官方训练阶梯</td><td>27B-SFT</td><td class=n>80</td><td class=n>61</td><td>官方每一步训练带来多少</td></tr><tr><td>官方训练阶梯</td><td>27B 原版</td><td class=n>56</td><td class=n>2</td><td>同上（开局 21 只跑了 16 题，服务就停了）</td></tr><tr><td>改动过的题（LIBERO-PRO）</td><td>27B-RL</td><td class=n>32</td><td class=n>28</td><td>换了摆放或指令还行不行</td></tr><tr><td>老师采集数据</td><td>27B-RL</td><td class=n>560</td><td class=n>498</td><td>给 9B 准备训练数据</td></tr><tr><td>基线</td><td>9B 原版</td><td class=n>40</td><td class=n>3</td><td>不训练能做多少</td></tr><tr><td>小数据 SFT</td><td>9B + 50 条轨迹</td><td class=n>40</td><td class=n>3</td><td>少量数据够不够</td></tr><tr><td>全量 SFT</td><td>9B + 425 条轨迹</td><td class=n>40</td><td class=n>25</td><td>SFT 能教到什么程度</td></tr><tr><td>RL 选题</td><td>9B-SFT</td><td class=n>64</td><td class=n>27</td><td>哪些题有时成、有时败，适合做 RL</td></tr><tr><td>RL 训练</td><td>9B，逐轮更新</td><td class=n>640</td><td class=n>288</td><td>让它自己练</td></tr><tr><td>同卷考试</td><td>9B-SFT</td><td class=n>192</td><td class=n>92</td><td>RL 之前的水平</td></tr><tr><td>同卷考试</td><td>9B-SFT + RL</td><td class=n>192</td><td class=n>83</td><td>RL 之后的水平</td></tr></tbody></table></div>
+<p class="links">27B 每个回合的逐步回放，以及和其他机器人 agent 系统的对比，在 <a href="https://xxtentiontt.github.io/robot-use-agents-lab/">robot-use-agents-lab</a></p>
+
+<h2>起点：让官方 27B 在一张 4090 上跑起来</h2>
+<p>9B 的老师是官方的 27B-RL，所以第一步是让它在 48 GB 显存里跑得动、跑得快。</p>
+<div class="scroll"><table><thead><tr><th>问题</th><th>做法</th><th>结果</th></tr></thead><tbody>
+<tr><td>原始权重 55.7 GB，显存放不下</td><td>加载时在线量化成 FP8</td><td>权重降到 30.1 GB</td></tr>
+<tr><td>每轮要等 4.9 秒</td><td>加 DFlash2 投机解码：小模型先猜，大模型检查</td><td>每轮中位 1.9 秒，同一题整个回合从 45.2 秒降到 21.9 秒</td></tr>
+<tr><td>还要给 SAM3 和仿真留显存</td><td>限制 vLLM 的显存占比和上下文长度</td><td>试跑时峰值 45.4 GiB，之后 560 个采集回合全部跑完</td></tr></tbody></table></div>
+<p class="links">原始精度放不进这张卡，所以没能直接比较量化前后的成绩。</p>
+<h3>三个阶段：0/40 → 28/40 → 36/40</h3>
+<div class="tasks" id="walls27"></div>
+<video id="w27" controls muted loop playsinline preload="metadata"></video>
+<p>两个开局共 80 个回合，SFT 做成 61 个，RL 做成 72 个。只有 RL 做成的有 11 个，只有 SFT 做成的一个都没有。两边都做成的题，步数几乎一样：RL 不是更快，而是更少失败。</p>
+<p class="links">墙上的原版是开局 20，SFT 和 RL 是开局 21，所以 SFT 这里是 33。官方 RL 训练用过全部 50 个摆放，这些成绩不代表泛化能力。</p>
+<h3>27B 的 SFT 和 RL，逐题比较</h3>
+<p class="now" id="now27" aria-live="polite"></p>
+<video id="a27" controls muted playsinline preload="metadata"></video>
+<div class="suites" id="suites27"></div>
+<h3>27B-RL 仍然不会的 4 题</h3>
+<figure><a href="figures/27b_failures_zh.png" title="看大图"><picture><source media="(max-width:760px)" srcset="figures/27b_failures_zh_narrow.png"><img src="figures/27b_failures_zh.png" alt="四个失败：选错碗、抽屉挡路、放不进底层抽屉、关不上微波炉"></picture></a><figcaption>两个开局都失败在同样的 4 题。黑线是手的高度，红叉是被挡住。</figcaption></figure>
+<h3>和 9B 放在一起看</h3>
+<figure><img src="figures/stages_zh.png" alt="9B 三个阶段 3、22、23；27B 三个阶段 0、28、36，满分 40"><figcaption>同样 40 题，开局 20，每题一次。27B 的 RL 训练量约是这里 9B 的 50 倍。</figcaption></figure>
 
 <h2>每个模型会做哪些题</h2>
 <figure><img src="figures/task_map_zh.png" alt="40 道题里，9B 原版做成 3 题，50 条轨迹的 SFT 3 题，全量 SFT 两次考试 25 和 22 题，SFT + RL 23 题；27B 原版 0，SFT 28，RL 36"><figcaption>每题只考一次，单个格子的运气成分很大。SFT 模型在同样的摆放下做两次，64 个摆放里只有 39 个结果相同。</figcaption></figure>
@@ -110,24 +131,21 @@ footer{margin-top:80px;padding-top:20px;border-top:1px solid var(--line);color:v
 <video controls muted playsinline preload="metadata" src="videos/case_moka_pot.mp4"></video>
 <p>SFT 已经量出壶在 x = 0.737，却一直在 x = 0.673 附近合夹爪。RL 后的模型撞倒了壶，但会停下来重新找。判定成功时，壶是横着的，还夹在手里，所以这次成功并不漂亮。</p>
 
-<h2>官方 27B 作为参照</h2>
-<p>在同一台机器上，官方 27B 的三个阶段是 0/40、28/40、36/40。它的 RL 训练量约是这里的 50 倍。</p>
-<figure><img src="figures/stages_zh.png" alt="9B 三个阶段 3、22、23；27B 三个阶段 0、28、36，满分 40"></figure>
-<div class="two" style="margin-top:20px"><video controls muted playsinline preload="metadata" src="videos/27b_object_t7.mp4"></video><video controls muted playsinline preload="metadata" src="videos/27b_10_t2.mp4"></video></div>
-<p class="links">27B-RL 在这个摆放下没有逐步录像，所以只有原版和 SFT 两栏。</p>
-
 <footer>训练、RL、考试和分析脚本在 Claude 的协助下编写。harness 和官方模型来自 Fast-RUA（Apache 2.0）。</footer>
 </main>
 <script>
 const ALL=[["spatial_t0", "盘子和小碗之间的碗放到盘子上", 0, 1, 1], ["spatial_t1", "小碗旁边的碗放到盘子上", 0, 1, 1], ["spatial_t2", "桌子中央的碗放到盘子上", 0, 1, 1], ["spatial_t3", "饼干盒上的碗放到盘子上", 0, 1, 1], ["spatial_t4", "柜子抽屉里的碗放到盘子上", 0, 0, 0], ["spatial_t5", "小碗上面的碗放到盘子上", 0, 0, 0], ["spatial_t6", "饼干盒旁边的碗放到盘子上", 0, 1, 1], ["spatial_t7", "炉子上的碗放到盘子上", 0, 0, 0], ["spatial_t8", "盘子旁边的碗放到盘子上", 0, 1, 1], ["spatial_t9", "柜顶上的碗放到盘子上", 0, 0, 0], ["object_t0", "字母汤放进篮子", 0, 1, 1], ["object_t1", "奶油奶酪放进篮子", 0, 0, 1], ["object_t2", "沙拉酱放进篮子", 0, 1, 1], ["object_t3", "烧烤酱放进篮子", 0, 1, 1], ["object_t4", "番茄酱放进篮子", 0, 1, 1], ["object_t5", "番茄沙司放进篮子", 0, 0, 1], ["object_t6", "黄油放进篮子", 0, 1, 0], ["object_t7", "牛奶放进篮子", 0, 1, 1], ["object_t8", "巧克力布丁放进篮子", 0, 1, 0], ["object_t9", "橙汁放进篮子", 0, 1, 1], ["goal_t0", "拉开中间抽屉", 0, 0, 0], ["goal_t1", "碗放到炉子上", 0, 1, 1], ["goal_t2", "酒瓶放到柜顶", 0, 1, 1], ["goal_t3", "拉开顶层抽屉，放进碗", 0, 0, 0], ["goal_t4", "碗放到柜顶", 0, 0, 1], ["goal_t5", "盘子推到炉子前", 0, 0, 0], ["goal_t6", "奶油奶酪放进碗里", 0, 1, 1], ["goal_t7", "打开炉子", 1, 1, 0], ["goal_t8", "碗放到盘子上", 0, 1, 0], ["goal_t9", "酒瓶放上酒架", 1, 1, 1], ["10_t0", "字母汤和番茄沙司放进篮子", 1, 1, 1], ["10_t1", "奶油奶酪和黄油放进篮子", 0, 0, 1], ["10_t2", "开炉子，放上摩卡壶", 0, 0, 1], ["10_t3", "碗放进底层抽屉并关上", 0, 0, 0], ["10_t4", "两个杯子放到两个盘子上", 0, 1, 0], ["10_t5", "书放进收纳架", 0, 0, 0], ["10_t6", "杯子放盘上，布丁放旁边", 0, 0, 0], ["10_t7", "字母汤和奶油奶酪放进篮子", 0, 0, 0], ["10_t8", "两个摩卡壶放到炉子上", 0, 0, 1], ["10_t9", "杯子放进微波炉并关门", 0, 0, 0]];
-const w=document.getElementById("w"),wb=document.getElementById("walls"),W=[["base","原版 9B：3 / 40"],["sft","SFT：22 / 40"],["rl","SFT + RL：23 / 40"]];
-function wall(i,play){w.src="videos/walls/"+W[i][0]+".mp4";[...wb.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));if(play)w.play().catch(()=>{})}
-W.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t[1];b.onclick=()=>wall(i,true);wb.append(b)});
-wall(1,!matchMedia("(prefers-reduced-motion: reduce)").matches);
-const av=document.getElementById("a"),now=document.getElementById("now"),sb=document.getElementById("suites"),ok=x=>x?"做成":"没做成";let cur;
-function pick(t,b,play){if(cur)cur.setAttribute("aria-pressed",false);cur=b;b.setAttribute("aria-pressed",true);av.src="videos/tasks/"+t[0]+".mp4";now.textContent=`${t[1]}：原版${ok(t[2])}，SFT ${ok(t[3])}，SFT + RL ${ok(t[4])}`;if(play){av.play().catch(()=>{});document.getElementById("now").scrollIntoView({block:"start",behavior:"smooth"})}}
-[["spatial","Spatial：认位置"],["object","Object：认物体"],["goal","Goal：认目标"],["10","LIBERO-10：长任务"]].forEach(([s,n])=>{const d=document.createElement("div");d.innerHTML=`<h3>${n}</h3>`;
-ALL.filter(t=>t[0].startsWith(s+"_")).forEach(t=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",false);b.innerHTML=t[1]+"<span>"+[2,3,4].map(k=>t[k]?"<i>✓</i>":"<i class=x>✗</i>").join("")+"</span>";b.setAttribute("aria-label",`${t[1]}：原版${ok(t[2])}，SFT ${ok(t[3])}，SFT + RL ${ok(t[4])}`);b.onclick=()=>pick(t,b,true);d.append(b);if(t[0]==="object_t7")pick(t,b,false)});sb.append(d)});
+const ALL27=[["spatial_t0", "盘子和小碗之间的碗放到盘子上", 1, 1], ["spatial_t1", "小碗旁边的碗放到盘子上", 1, 1], ["spatial_t2", "桌子中央的碗放到盘子上", 1, 1], ["spatial_t3", "饼干盒上的碗放到盘子上", 1, 1], ["spatial_t4", "柜子抽屉里的碗放到盘子上", 0, 0], ["spatial_t5", "小碗上面的碗放到盘子上", 1, 1], ["spatial_t6", "饼干盒旁边的碗放到盘子上", 1, 1], ["spatial_t7", "炉子上的碗放到盘子上", 1, 1], ["spatial_t8", "盘子旁边的碗放到盘子上", 1, 1], ["spatial_t9", "柜顶上的碗放到盘子上", 1, 1], ["object_t0", "字母汤放进篮子", 1, 1], ["object_t1", "奶油奶酪放进篮子", 1, 1], ["object_t2", "沙拉酱放进篮子", 1, 1], ["object_t3", "烧烤酱放进篮子", 1, 1], ["object_t4", "番茄酱放进篮子", 0, 1], ["object_t5", "番茄沙司放进篮子", 1, 1], ["object_t6", "黄油放进篮子", 1, 1], ["object_t7", "牛奶放进篮子", 1, 1], ["object_t8", "巧克力布丁放进篮子", 1, 1], ["object_t9", "橙汁放进篮子", 1, 1], ["goal_t0", "拉开中间抽屉", 1, 1], ["goal_t1", "碗放到炉子上", 1, 1], ["goal_t2", "酒瓶放到柜顶", 1, 1], ["goal_t3", "拉开顶层抽屉，放进碗", 0, 0], ["goal_t4", "碗放到柜顶", 1, 1], ["goal_t5", "盘子推到炉子前", 1, 1], ["goal_t6", "奶油奶酪放进碗里", 1, 1], ["goal_t7", "打开炉子", 1, 1], ["goal_t8", "碗放到盘子上", 1, 1], ["goal_t9", "酒瓶放上酒架", 0, 1], ["10_t0", "字母汤和番茄沙司放进篮子", 1, 1], ["10_t1", "奶油奶酪和黄油放进篮子", 1, 1], ["10_t2", "开炉子，放上摩卡壶", 1, 1], ["10_t3", "碗放进底层抽屉并关上", 0, 0], ["10_t4", "两个杯子放到两个盘子上", 1, 1], ["10_t5", "书放进收纳架", 1, 1], ["10_t6", "杯子放盘上，布丁放旁边", 1, 1], ["10_t7", "字母汤和奶油奶酪放进篮子", 1, 1], ["10_t8", "两个摩卡壶放到炉子上", 0, 1], ["10_t9", "杯子放进微波炉并关门", 0, 0]];
+const $=x=>document.getElementById(x),ok=x=>x?"做成":"没做成",SU=[["spatial","Spatial：认位置"],["object","Object：认物体"],["goal","Goal：认目标"],["10","LIBERO-10：长任务"]];
+function walls(box,vid,W,first){const go=(i,play)=>{vid.src="videos/walls/"+W[i][0]+".mp4";[...box.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));if(play)vid.play().catch(()=>{})};
+W.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t[1];b.onclick=()=>go(i,true);box.append(b)});go(first,false)}
+function viewer(D,names,dir,vid,now,box,start){let cur;const say=t=>t[1]+"："+names.map((n,k)=>n+(/[A-Za-z]$/.test(n)?" ":"")+ok(t[k+2])).join("，");
+const pick=(t,b,play)=>{if(cur)cur.setAttribute("aria-pressed",false);cur=b;b.setAttribute("aria-pressed",true);vid.src="videos/"+dir+"/"+t[0]+".mp4";now.textContent=say(t);if(play){vid.play().catch(()=>{});now.scrollIntoView({block:"start",behavior:"smooth"})}};
+SU.forEach(([s,n])=>{const d=document.createElement("div");d.innerHTML=`<h3>${n}</h3>`;D.filter(t=>t[0].startsWith(s+"_")).forEach(t=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",false);b.innerHTML=t[1]+"<span>"+t.slice(2).map(x=>x?"<i>✓</i>":"<i class=x>✗</i>").join("")+"</span>";b.setAttribute("aria-label",say(t));b.onclick=()=>pick(t,b,true);d.append(b);if(t[0]===start)pick(t,b,false)});box.append(d)})}
+walls($("walls"),$("w"),[["base","原版 9B：3 / 40"],["sft","SFT：22 / 40"],["rl","SFT + RL：23 / 40"]],1);
+walls($("walls27"),$("w27"),[["27b_base","原版 27B：0 / 40"],["27b_sft","27B SFT：33 / 40"],["27b_rl","27B SFT + RL：36 / 40"]],2);
+viewer(ALL,["原版","SFT","SFT + RL"],"tasks",$("a"),$("now"),$("suites"),"object_t7");
+viewer(ALL27,["SFT","SFT + RL"],"tasks_27b",$("a27"),$("now27"),$("suites27"),"object_t4");
 const T=[
 ["10_t8","两个摩卡壶","SFT 抓空 13 次，步数用完。RL 后的模型，两个壶都是一次抓稳。"],
 ["10_t2","开炉子，放摩卡壶","SFT 在同一个位置抓空 11 次。RL 后的模型撞倒了壶，然后重新找到并抓住。"],

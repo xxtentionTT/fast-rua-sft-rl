@@ -32,13 +32,14 @@ Each cell is one task: green border = solved, red = not solved. On the [project 
 
 ## Everything that was run
 
-**1,984 simulated episodes** and three training runs:
+**2,016 simulated episodes** and three training runs:
 
 | Experiment | Model | Episodes | Successes | Question |
 |---|---|---|---|---|
 | Official model | 27B-RL | 80 | 72 | Does one 4090 reach the published level? |
 | Official ladder | 27B-SFT | 80 | 61 | What does each official stage add? |
 | Official ladder | 27B base | 56 | 2 | Same (the server stopped after 16 tasks of the second exam) |
+| Changed tasks (LIBERO-PRO) | 27B-RL | 32 | 28 | Does it cope with new layouts or instructions? |
 | Teacher data | 27B-RL | 560 | 498 | Training data for the 9B |
 | Baseline | 9B base | 40 | 3 | What can it do untrained? |
 | Small SFT | 9B + 50 trajectories | 40 | 3 | Is a little data enough? |
@@ -48,7 +49,30 @@ Each cell is one task: green border = solved, red = not solved. On the [project 
 | Shared exam | 9B-SFT | 192 | 92 | Level before RL |
 | Shared exam | 9B-SFT + RL | 192 | 83 | Level after RL |
 
-Rows differ in tasks and attempts, so their success counts are not directly comparable. Recordings of the 27B models, and a comparison with four other robot-use agents, are in [robot-use-agents-lab](https://github.com/xxtentionTT/robot-use-agents-lab).
+Rows differ in tasks and attempts, so their success counts are not directly comparable. Turn-by-turn replays of the 27B models, and a comparison with four other robot-use agents, are in [robot-use-agents-lab](https://github.com/xxtentionTT/robot-use-agents-lab).
+
+## Starting point: the official 27B on one 4090
+
+The 9B's teacher is the official Fast-RUA-27B-RL, so the first step was to make it fit in 48 GB and run fast enough.
+
+| Problem | What I did | Result |
+|---|---|---|
+| 55.7 GB of weights do not fit | Online **FP8** quantisation while loading | 30.1 GB of weights |
+| 4.9 s per turn | **DFlash2 speculative decoding** | Median 1.9 s per turn; one task went from 45.2 s to 21.9 s |
+| SAM3 and the simulator need memory too | Capped vLLM's memory share and context length | Peak 45.4 GiB in trial runs; all 560 teacher episodes then completed |
+
+The original precision does not fit on this card, so FP8 was not compared with it. Over 40 tasks, the draft model's guesses were accepted 55.2% of the time, 4.86 tokens per step on average. The paper reports under 1 s per turn, which I did not reach.
+
+![27B-RL on 40 tasks](assets/wall_27b_rl.gif)
+
+**0/40 → 28/40 → 36/40.** Over 80 episodes, SFT solved 61 and RL 72. RL alone solved 11 episodes; SFT alone solved none (p = 0.001).
+
+- **The base model** gripped something in 17 of 40 episodes, but spent about half its steps on slow moves that it chose itself, and ended 15 episodes early.
+- **RL** did not make solved tasks faster. It failed less often.
+- **Four tasks** still failed on both layouts: the wrong bowl, a drawer in the way, a bottom drawer that it could not fill, and a microwave door that it could not close.
+- **On eight LIBERO-PRO variants**, with changed layouts or instructions, 27B-RL solved 28/32.
+
+The official RL run trained on all 50 initial layouts, so these 40-task scores do not measure generalisation.
 
 ## Seven tasks up close
 
