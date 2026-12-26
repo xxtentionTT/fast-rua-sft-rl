@@ -1,0 +1,9 @@
+task,sft_refind,sft_missed,sft_rl_refind,sft_rl_missed
+libero_object_t4,2,11,12,20
+libero_goal_t0,2,11,12,23
+libero_goal_t8,2,5,3,3
+libero_10_t1,10,56,14,28
+libero_10_t2,5,37,20,43
+libero_10_t4,8,19,20,40
+libero_10_t6,5,62,11,18
+libero_10_t8,18,143,39,62

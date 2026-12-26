@@ -1,0 +1,24 @@
+run,updates,decisions_seen,validation_loss
+50 trajectories,0,0,0.6382
+50 trajectories,25,200,0.3486
+50 trajectories,50,400,0.3133
+50 trajectories,75,600,0.2959
+50 trajectories,97,776,0.2916
+425 trajectories,0,0,0.6382
+425 trajectories,25,400,0.3235
+425 trajectories,50,800,0.2874
+425 trajectories,75,1200,0.2647
+425 trajectories,100,1600,0.2538
+425 trajectories,125,2000,0.2411
+425 trajectories,150,2400,0.2313
+425 trajectories,175,2800,0.2239
+425 trajectories,200,3200,0.2177
+425 trajectories,225,3600,0.2184
+425 trajectories,250,4000,0.2103
+425 trajectories,275,4400,0.2067
+425 trajectories,300,4800,0.2001
+425 trajectories,325,5200,0.1972
+425 trajectories,350,5600,0.195
+425 trajectories,375,6000,0.1946
+425 trajectories,400,6400,0.1942
+425 trajectories,420,6720,0.1941

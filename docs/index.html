@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>在单张 4090 上走一遍机器人 agent 的 SFT → RL</title>
+<meta name="description" content="Qwen3.5-9B 控制机械臂：原版、SFT、SFT + RL 的对比视频和分析">
+<style>
+:root{--ink:#1b1f26;--soft:#5b6470;--line:#dfe3e8;--blue:#1e5fbe;--tint:#f3f6fa;--good:#16804f;--bad:#b23428}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#fff;font:17px/1.75 "PingFang SC","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:56px 24px 80px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.3;margin:0 0 16px;max-width:18em;text-wrap:balance}
+h2{font-size:27px;line-height:1.4;margin:72px 0 12px}
+h3{font-size:20px;margin:36px 0 8px}
+p,li{max-width:42em}
+a{color:var(--blue)}
+.lead{font-size:19px;color:var(--soft);max-width:40em}
+.facts{list-style:none;padding:0;margin:32px 0 0;border-top:1px solid var(--line)}
+.facts li{display:grid;grid-template-columns:11em 1fr;gap:20px;padding:14px 0;border-bottom:1px solid var(--line);max-width:none}
+.facts b{font-size:21px;line-height:1.5;font-variant-numeric:tabular-nums}
+.tasks{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.tasks button{font:inherit;font-size:16px;padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+.tasks button:hover{border-color:var(--blue)}
+.tasks button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.tasks button:focus-visible,a:focus-visible{outline:3px solid #9cc0ee;outline-offset:2px}
+video,img{display:block;width:100%;height:auto}
+video{border:1px solid var(--line);border-radius:6px;background:#fff}
+.note{background:var(--tint);border-radius:6px;padding:16px 20px;margin:14px 0 0}
+.note p{margin:0 0 6px;max-width:none}
+.links{color:var(--soft);font-size:16px}
+.links a{margin-right:16px}
+figure{margin:20px 0 0}
+figcaption{color:var(--soft);font-size:15px;margin-top:8px;max-width:46em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.scroll{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:16px}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:500}
+.n{text-align:right;padding-right:28px;font-variant-numeric:tabular-nums}
+.suites{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:8px 28px;margin-top:20px}
+.suites h3{margin:16px 0 4px;font-size:17px}
+.suites button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;font:inherit;font-size:15px;line-height:1.45;text-align:left;padding:7px 8px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.suites button:hover{background:var(--tint)}
+.suites button[aria-pressed=true]{background:var(--blue);color:#fff}
+.suites button:focus-visible{outline:3px solid #9cc0ee;outline-offset:-2px}
+.suites span{white-space:nowrap;letter-spacing:.18em;font-weight:600}
+.suites i{font-style:normal;color:var(--good)}.suites i.x{color:var(--bad)}
+.suites button[aria-pressed=true] i{color:inherit}
+.now{font-weight:600;margin:20px 0 8px}
+footer{margin-top:80px;padding-top:20px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+@media(max-width:620px){.facts li{grid-template-columns:1fr;gap:2px}main{padding-top:36px}}
+</style>
+</head>
+<body>
+<main>
+<h1>SFT 教会机器人做事，RL 改变了它出错后的反应</h1>
+<p class="lead">大模型看图、写 Python 代码来控制机械臂。我用一张 48 GB 的 RTX 4090，在 Qwen3.5-9B 上完整走了一遍 Fast-RUA 的“先 SFT、后 RL”流程。</p>
+<ul class="facts">
+<li><b>3 → 22 / 40</b><span>SFT 之后，同样 40 道题的成功数（另一次考试是 25）。</span></li>
+<li><b>41% → 40%</b><span>RL 练过的 8 题，成功率没有提高。其余 32 题从 61% 降到 50%，有退步迹象。</span></li>
+<li><b>15% → 55%</b><span>RL 之后，抓空了下一轮就重新找物体的比例。8 道题全部上升。</span></li>
+</ul>
+<p class="links" style="margin-top:20px"><a href="https://github.com/xxtentionTT/fast-rua-sft-rl">代码和数据</a><a href="https://github.com/roboterax/Fast-RUA">Fast-RUA 官方仓库</a></p>
+
+<h2>40 道题，一起看</h2>
+<p>每个小格是一道题，2 倍速。做完后，绿框是做成，红框是没做成。</p>
+<div class="tasks" id="walls"></div>
+<video id="w" controls muted loop playsinline preload="metadata"></video>
+
+<h2 id="all">点任意一题，看三个阶段</h2>
+<p>从左到右是原版 9B、SFT、SFT + RL，同一个物体摆放，原速，去掉了模型思考的停顿。题名后面的三个记号，依次是这三个阶段的结果。</p>
+<p class="now" id="now" aria-live="polite"></p>
+<video id="a" controls muted playsinline preload="metadata"></video>
+<div class="suites" id="suites"></div>
+<p class="links">每题只考了一次，单题的成败有不少运气成分。</p>
+
+<h2>挑 7 题细看</h2>
+<p>这几题我逐轮读了记录。例子是特意挑选的，好坏都有，不代表整体成功率。每题都能打开逐轮回放，看到模型写的代码和机器人的返回。</p>
+<div class="tasks" id="tasks"></div>
+<video id="v" controls muted playsinline preload="metadata"></video>
+<div class="note"><p id="why"></p><p class="links" id="rep"></p></div>
+
+<h2>一共跑了 1,984 个回合</h2>
+<p>从测官方模型，到采集数据、训练、考试。不同行的题目和次数不同，成功数不能直接互相比较。</p>
+<div class="scroll"><table><thead><tr><th>实验</th><th>模型</th><th class=n>回合</th><th class=n>成功</th><th>为了回答什么</th></tr></thead><tbody><tr><td>官方模型测评</td><td>27B-RL</td><td class=n>80</td><td class=n>72</td><td>单张 4090 上能不能跑出官方水平</td></tr><tr><td>官方训练阶梯</td><td>27B-SFT</td><td class=n>80</td><td class=n>61</td><td>官方每一步训练带来多少</td></tr><tr><td>官方训练阶梯</td><td>27B 原版</td><td class=n>56</td><td class=n>2</td><td>同上（开局 21 只跑了 16 题，服务就停了）</td></tr><tr><td>老师采集数据</td><td>27B-RL</td><td class=n>560</td><td class=n>498</td><td>给 9B 准备训练数据</td></tr><tr><td>基线</td><td>9B 原版</td><td class=n>40</td><td class=n>3</td><td>不训练能做多少</td></tr><tr><td>小数据 SFT</td><td>9B + 50 条轨迹</td><td class=n>40</td><td class=n>3</td><td>少量数据够不够</td></tr><tr><td>全量 SFT</td><td>9B + 425 条轨迹</td><td class=n>40</td><td class=n>25</td><td>SFT 能教到什么程度</td></tr><tr><td>RL 选题</td><td>9B-SFT</td><td class=n>64</td><td class=n>27</td><td>哪些题有时成、有时败，适合做 RL</td></tr><tr><td>RL 训练</td><td>9B，逐轮更新</td><td class=n>640</td><td class=n>288</td><td>让它自己练</td></tr><tr><td>同卷考试</td><td>9B-SFT</td><td class=n>192</td><td class=n>92</td><td>RL 之前的水平</td></tr><tr><td>同卷考试</td><td>9B-SFT + RL</td><td class=n>192</td><td class=n>83</td><td>RL 之后的水平</td></tr></tbody></table></div>
+<p class="links">27B 的录像，以及和其他机器人 agent 系统的对比，在 <a href="https://xxtentiontt.github.io/robot-use-agents-lab/">robot-use-agents-lab</a></p>
+
+<h2>每个模型会做哪些题</h2>
+<figure><img src="figures/task_map_zh.png" alt="40 道题里，9B 原版做成 3 题，50 条轨迹的 SFT 3 题，全量 SFT 两次考试 25 和 22 题，SFT + RL 23 题；27B 原版 0，SFT 28，RL 36"><figcaption>每题只考一次，单个格子的运气成分很大。SFT 模型在同样的摆放下做两次，64 个摆放里只有 39 个结果相同。</figcaption></figure>
+
+<h2>SFT：数据太少，loss 降了也不会做</h2>
+<figure><img src="figures/sft_loss_zh.png" alt="50 条轨迹时验证 loss 降到 0.292，成功 3/40；425 条时降到 0.194，成功 25/40"></figure>
+<h3>SFT 之后，失败在哪里</h3>
+<p>学过却没做成的 8 题，共同点是第一次出错之后不会补救。它们就是后来 RL 练的题。</p>
+<div class="scroll"><table><thead><tr><th>题目</th><th>哪里错了</th></tr></thead><tbody><tr><td>番茄酱放进篮子</td><td>拿成旁边的棕色烧烤酱</td></tr><tr><td>奶油奶酪和黄油放进篮子</td><td>没认出奶油奶酪，对着空处抓了 7 次</td></tr><tr><td>开炉子，放摩卡壶</td><td>没找到壶，空着手去炉子上做“放下”</td></tr><tr><td>两个摩卡壶放到炉子上</td><td>没找准位置，反复抓空</td></tr><tr><td>白杯放盘上，布丁放右边</td><td>杯子放偏又挂在手指上，后来被当成布丁</td></tr><tr><td>拉开中间的抽屉</td><td>11 次移动全部被挡，没有退开再换方向</td></tr><tr><td>碗放到盘子上</td><td>碗偏离盘心约 6 厘米，之后只反复张开空手</td></tr><tr><td>两个杯子放到两个盘子</td><td>第一个放对，第二个抓偏 5–10 厘米</td></tr></tbody></table></div>
+<figure><img src="figures/sft_failures_zh.jpg" alt="三个失败回合的关键画面"><figcaption>逐轮回放：<a href="replays/failures/10_t6/index.html">杯子和布丁</a>、<a href="replays/failures/object_t4/index.html">番茄酱</a>、<a href="replays/failures/goal_t0/index.html">抽屉</a></figcaption></figure>
+
+<h2>RL 的 10 轮练习</h2>
+<figure><img src="figures/rl_rounds_zh.png" alt="每轮成功 24 到 35 个，满分 64，没有持续上升"><figcaption>每轮的物体摆放都不同，所以这张图不能当成进步曲线。</figcaption></figure>
+
+<h2>RL 没有提高成功率</h2>
+<p>两个模型各做同样的 192 个回合，物体摆放都没有用来训练过。两个区间都包含 0：没有测到提升，但也不能证明 RL 没用。</p>
+<figure><img src="figures/exam_diff_zh.png" alt="练过的 8 题差 -1.6 个百分点，区间 -14.8 到 +11.7；其余 32 题差 -10.9，区间 -21.9 到 +1.6"></figure>
+
+<h2>但它抓空后更会重新找了</h2>
+<p>老师的示范几乎都是一次成功，所以 SFT 模型没见过出错以后该怎么办，常在原地反复抓。RL 让它从成败里学到了“重新看一眼”。</p>
+<figure><img src="figures/refind_zh.png" alt="8 道题里，抓空后重新找物体的比例全部上升"><figcaption>数字是重新找的次数 / 抓空次数。重新找不等于能救回来：抓空过的回合里，最后做成的只从 2/52 变成 6/61。</figcaption></figure>
+<h3>摩卡壶案例，带解说</h3>
+<video controls muted playsinline preload="metadata" src="videos/case_moka_pot.mp4"></video>
+<p>SFT 已经量出壶在 x = 0.737，却一直在 x = 0.673 附近合夹爪。RL 后的模型撞倒了壶，但会停下来重新找。判定成功时，壶是横着的，还夹在手里，所以这次成功并不漂亮。</p>
+
+<h2>官方 27B 作为参照</h2>
+<p>在同一台机器上，官方 27B 的三个阶段是 0/40、28/40、36/40。它的 RL 训练量约是这里的 50 倍。</p>
+<figure><img src="figures/stages_zh.png" alt="9B 三个阶段 3、22、23；27B 三个阶段 0、28、36，满分 40"></figure>
+<div class="two" style="margin-top:20px"><video controls muted playsinline preload="metadata" src="videos/27b_object_t7.mp4"></video><video controls muted playsinline preload="metadata" src="videos/27b_10_t2.mp4"></video></div>
+<p class="links">27B-RL 在这个摆放下没有逐步录像，所以只有原版和 SFT 两栏。</p>
+
+<footer>训练、RL、考试和分析脚本在 Claude 的协助下编写。harness 和官方模型来自 Fast-RUA（Apache 2.0）。</footer>
+</main>
+<script>
+const ALL=[["spatial_t0", "盘子和小碗之间的碗放到盘子上", 0, 1, 1], ["spatial_t1", "小碗旁边的碗放到盘子上", 0, 1, 1], ["spatial_t2", "桌子中央的碗放到盘子上", 0, 1, 1], ["spatial_t3", "饼干盒上的碗放到盘子上", 0, 1, 1], ["spatial_t4", "柜子抽屉里的碗放到盘子上", 0, 0, 0], ["spatial_t5", "小碗上面的碗放到盘子上", 0, 0, 0], ["spatial_t6", "饼干盒旁边的碗放到盘子上", 0, 1, 1], ["spatial_t7", "炉子上的碗放到盘子上", 0, 0, 0], ["spatial_t8", "盘子旁边的碗放到盘子上", 0, 1, 1], ["spatial_t9", "柜顶上的碗放到盘子上", 0, 0, 0], ["object_t0", "字母汤放进篮子", 0, 1, 1], ["object_t1", "奶油奶酪放进篮子", 0, 0, 1], ["object_t2", "沙拉酱放进篮子", 0, 1, 1], ["object_t3", "烧烤酱放进篮子", 0, 1, 1], ["object_t4", "番茄酱放进篮子", 0, 1, 1], ["object_t5", "番茄沙司放进篮子", 0, 0, 1], ["object_t6", "黄油放进篮子", 0, 1, 0], ["object_t7", "牛奶放进篮子", 0, 1, 1], ["object_t8", "巧克力布丁放进篮子", 0, 1, 0], ["object_t9", "橙汁放进篮子", 0, 1, 1], ["goal_t0", "拉开中间抽屉", 0, 0, 0], ["goal_t1", "碗放到炉子上", 0, 1, 1], ["goal_t2", "酒瓶放到柜顶", 0, 1, 1], ["goal_t3", "拉开顶层抽屉，放进碗", 0, 0, 0], ["goal_t4", "碗放到柜顶", 0, 0, 1], ["goal_t5", "盘子推到炉子前", 0, 0, 0], ["goal_t6", "奶油奶酪放进碗里", 0, 1, 1], ["goal_t7", "打开炉子", 1, 1, 0], ["goal_t8", "碗放到盘子上", 0, 1, 0], ["goal_t9", "酒瓶放上酒架", 1, 1, 1], ["10_t0", "字母汤和番茄沙司放进篮子", 1, 1, 1], ["10_t1", "奶油奶酪和黄油放进篮子", 0, 0, 1], ["10_t2", "开炉子，放上摩卡壶", 0, 0, 1], ["10_t3", "碗放进底层抽屉并关上", 0, 0, 0], ["10_t4", "两个杯子放到两个盘子上", 0, 1, 0], ["10_t5", "书放进收纳架", 0, 0, 0], ["10_t6", "杯子放盘上，布丁放旁边", 0, 0, 0], ["10_t7", "字母汤和奶油奶酪放进篮子", 0, 0, 0], ["10_t8", "两个摩卡壶放到炉子上", 0, 0, 1], ["10_t9", "杯子放进微波炉并关门", 0, 0, 0]];
+const w=document.getElementById("w"),wb=document.getElementById("walls"),W=[["base","原版 9B：3 / 40"],["sft","SFT：22 / 40"],["rl","SFT + RL：23 / 40"]];
+function wall(i,play){w.src="videos/walls/"+W[i][0]+".mp4";[...wb.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));if(play)w.play().catch(()=>{})}
+W.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t[1];b.onclick=()=>wall(i,true);wb.append(b)});
+wall(1,!matchMedia("(prefers-reduced-motion: reduce)").matches);
+const av=document.getElementById("a"),now=document.getElementById("now"),sb=document.getElementById("suites"),ok=x=>x?"做成":"没做成";let cur;
+function pick(t,b,play){if(cur)cur.setAttribute("aria-pressed",false);cur=b;b.setAttribute("aria-pressed",true);av.src="videos/tasks/"+t[0]+".mp4";now.textContent=`${t[1]}：原版${ok(t[2])}，SFT ${ok(t[3])}，SFT + RL ${ok(t[4])}`;if(play){av.play().catch(()=>{});document.getElementById("now").scrollIntoView({block:"start",behavior:"smooth"})}}
+[["spatial","Spatial：认位置"],["object","Object：认物体"],["goal","Goal：认目标"],["10","LIBERO-10：长任务"]].forEach(([s,n])=>{const d=document.createElement("div");d.innerHTML=`<h3>${n}</h3>`;
+ALL.filter(t=>t[0].startsWith(s+"_")).forEach(t=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",false);b.innerHTML=t[1]+"<span>"+[2,3,4].map(k=>t[k]?"<i>✓</i>":"<i class=x>✗</i>").join("")+"</span>";b.setAttribute("aria-label",`${t[1]}：原版${ok(t[2])}，SFT ${ok(t[3])}，SFT + RL ${ok(t[4])}`);b.onclick=()=>pick(t,b,true);d.append(b);if(t[0]==="object_t7")pick(t,b,false)});sb.append(d)});
+const T=[
+["10_t8","两个摩卡壶","SFT 抓空 13 次，步数用完。RL 后的模型，两个壶都是一次抓稳。"],
+["10_t2","开炉子，放摩卡壶","SFT 在同一个位置抓空 11 次。RL 后的模型撞倒了壶，然后重新找到并抓住。"],
+["object_t7","牛奶放进篮子","原版把 280 步用完也没做成。SFT 之后约 160 步完成。"],
+["goal_t1","碗放到炉子上","原版把 300 步用完也没做成。SFT 之后约 120 步完成。"],
+["object_t4","番茄酱放进篮子","原版失败，SFT 和 RL 后的模型都做成了。官方 27B-SFT 在同一个摆放下反而失败。"],
+["goal_t7","打开炉子（RL 后失败）","RL 后的模型量出旋钮中心在 y ≈ 0.20，却去抓 y ≈ 0.245，差约 4.5 厘米，夹爪卡在旋钮边上。"],
+["object_t6","黄油放进篮子（RL 后失败）","RL 后的模型把巧克力布丁当成了黄油，重新测量时量的还是布丁。"]];
+const box=document.getElementById("tasks"),v=document.getElementById("v"),why=document.getElementById("why"),rep=document.getElementById("rep");
+function show(i,play){const [id,,w]=T[i];v.src="videos/9b_"+id+".mp4";why.textContent=w;
+rep.innerHTML="逐轮回放："+[["base","原版"],["sft","SFT"],["rl","SFT + RL"]].map(([m,n])=>`<a href="replays/${id}/${m}/index.html">${n}</a>`).join("");
+[...box.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));if(play)v.play().catch(()=>{})}
+T.forEach((t,i)=>{const b=document.createElement("button");b.type="button";b.textContent=t[1];b.onclick=()=>show(i,true);box.append(b)});
+show(0,false);
+</script>
+</body>
+</html>
